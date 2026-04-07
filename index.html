@@ -1,0 +1,1014 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GhostDex - Gengar Elite System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --ghost-purple: #4a1a6a;
+            --ghost-dark: #240046;
+            --ghost-accent: #ff0054;
+            --ghost-bg: #0a001a;
+            --ghost-screen: #1a0033;
+            --ghost-text: #ffffff;
+        }
+
+        .theme-classic { --ghost-purple: #4a1a6a; --ghost-dark: #240046; --ghost-accent: #ff0054; --ghost-bg: #0a001a; --ghost-screen: #1a0033; }
+        .theme-yellow  { --ghost-purple: #b8860b; --ghost-dark: #7a5c00; --ghost-accent: #222;    --ghost-bg: #1a1a00; --ghost-screen: #2a2500; }
+        .theme-black   { --ghost-purple: #1e1e1e; --ghost-dark: #000;    --ghost-accent: #7b2cbf; --ghost-bg: #000;    --ghost-screen: #111;    }
+
+        *, *::before, *::after { box-sizing: border-box; text-decoration: none !important; }
+
+        html, body {
+            margin: 0; padding: 0;
+            height: 100vh; width: 100vw;
+            overflow: hidden;
+            font-family: 'Press Start 2P', cursive;
+            background-color: var(--ghost-bg);
+            color: var(--ghost-text);
+            image-rendering: pixelated;
+            transition: background-color 0.4s ease, color 0.4s ease;
+        }
+
+        /* Scanlines CRT */
+        body::before {
+            content: "";
+            position: fixed; inset: 0;
+            background:
+                linear-gradient(rgba(0,0,0,0) 50%, rgba(0,0,0,0.08) 50%),
+                linear-gradient(90deg, rgba(255,0,0,0.02), rgba(0,255,0,0.01), rgba(0,0,255,0.02));
+            background-size: 100% 3px, 3px 100%;
+            z-index: 9999; pointer-events: none;
+        }
+
+        .main-container {
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            border: 10px solid var(--ghost-dark);
+        }
+
+        .scrollable {
+            overflow-y: auto;
+            scrollbar-width: thin;
+            scrollbar-color: var(--ghost-accent) var(--ghost-dark);
+        }
+        .scrollable::-webkit-scrollbar { width: 6px; }
+        .scrollable::-webkit-scrollbar-track { background: var(--ghost-dark); }
+        .scrollable::-webkit-scrollbar-thumb { background: var(--ghost-accent); }
+
+        input, select, textarea {
+            background: rgba(0,0,0,0.85) !important;
+            border: 2px solid var(--ghost-purple) !important;
+            color: #00ffcc !important;
+            padding: 10px 12px !important;
+            font-family: 'Press Start 2P', cursive;
+            font-size: 8px !important;
+            outline: none;
+            width: 100%;
+            transition: border-color 0.2s;
+        }
+        input:focus, select:focus { border-color: var(--ghost-accent) !important; }
+        select option { background: #0a001a; color: #00ffcc; }
+
+        button {
+            background: var(--ghost-accent);
+            border: none;
+            border-bottom: 4px solid rgba(0,0,0,0.45);
+            color: #fff;
+            padding: 10px 14px;
+            font-family: 'Press Start 2P', cursive;
+            font-size: 8px;
+            cursor: pointer;
+            text-transform: uppercase;
+            transition: filter 0.15s;
+        }
+        button:hover  { filter: brightness(1.15); }
+        button:active { transform: translateY(2px); border-bottom-width: 0; }
+
+        .pixel-card {
+            background: var(--ghost-screen);
+            border: 3px solid var(--ghost-dark);
+            padding: 16px;
+        }
+
+        /* Overlay genérico */
+        .overlay {
+            position: fixed; inset: 0;
+            background: rgba(0,0,0,0.92);
+            display: flex; align-items: center; justify-content: center;
+            z-index: 800;
+        }
+
+        /* Loading */
+        #loading {
+            position: fixed; inset: 0;
+            background: #0a001a;
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            z-index: 2000;
+            transition: opacity 0.6s ease;
+        }
+        #loading.fade-out { opacity: 0; pointer-events: none; }
+
+        /* Alerta de sorteio */
+        .alert-banner {
+            position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+            background: var(--ghost-accent);
+            border: 4px solid #fff;
+            padding: 18px;
+            z-index: 700;
+            width: 92%; max-width: 440px;
+            box-shadow: 0 0 40px rgba(255,0,84,0.5);
+        }
+
+        .hidden { display: none !important; }
+
+        /* Chat */
+        .chat-bubble { background: rgba(255,255,255,0.08); padding: 7px 10px; border-radius: 3px; font-size: 7px; max-width: 90%; }
+        .chat-mine   { background: var(--ghost-purple); border-left: 3px solid var(--ghost-accent); margin-left: auto; }
+        .chat-other  { border-left: 3px solid #555; }
+
+        /* Admin trigger invisível */
+        .admin-trigger {
+            position: fixed; bottom: 8px; right: 10px;
+            opacity: 0.04; cursor: pointer; font-size: 6px; z-index: 60;
+            color: var(--ghost-text);
+        }
+        .admin-trigger:hover { opacity: 0.9; color: var(--ghost-accent); }
+
+        /* Animação de entrada */
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(12px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+        .anim-in { animation: fadeInUp 0.35s ease both; }
+
+        /* Blink texto loading */
+        @keyframes blink { 50% { opacity: 0.2; } }
+        .blink { animation: blink 1.1s step-start infinite; }
+
+        .poke-card {
+            cursor: pointer;
+            transition: border-color 0.2s, transform 0.15s;
+        }
+        .poke-card:hover { border-color: var(--ghost-accent); transform: scale(1.04); }
+    </style>
+</head>
+<body class="theme-classic">
+
+<!-- ═══ LOADING ═══ -->
+<div id="loading">
+    <img src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-v/black-white/animated/94.gif"
+         class="w-28 h-28 mb-6" style="image-rendering:pixelated;" alt="Gengar">
+    <p class="text-[10px] blink mb-3 tracking-widest">SINCRO GHOSTDEX OS</p>
+    <div class="flex gap-1 mt-2">
+        <div class="w-2 h-2 bg-pink-500" style="animation:blink 0.8s step-start infinite 0.0s"></div>
+        <div class="w-2 h-2 bg-pink-500" style="animation:blink 0.8s step-start infinite 0.2s"></div>
+        <div class="w-2 h-2 bg-pink-500" style="animation:blink 0.8s step-start infinite 0.4s"></div>
+    </div>
+    <p id="loading-error" class="hidden text-[7px] text-red-400 mt-5 text-center px-4">
+        ERRO NA CONEXÃO — VERIFIQUE CONSOLE
+    </p>
+</div>
+
+<!-- ═══ ALERTA SORTEIO ═══ -->
+<div id="giveaway-alert" class="alert-banner hidden">
+    <p class="text-[10px] font-bold text-center mb-4 uppercase tracking-widest">SORTEIO ATIVO!</p>
+    <div class="bg-black/50 p-3 mb-4 border-2 border-white/20 text-center">
+        <img id="alert-item-img" src="" class="h-20 mx-auto mb-2" style="image-rendering:pixelated;" alt="">
+        <p id="alert-item-name" class="text-[9px] text-yellow-400 uppercase font-bold"></p>
+        <p id="alert-item-time" class="text-[6px] opacity-60 mt-1"></p>
+    </div>
+    <div class="flex gap-2">
+        <button onclick="showParticipateModal()" class="flex-1 bg-green-700">Participar</button>
+        <button onclick="dismissAlert()"           class="flex-1 bg-gray-700">Agora Não</button>
+    </div>
+</div>
+
+<!-- ═══ MODAL VENCEDOR ═══ -->
+<div id="winner-modal" class="alert-banner hidden" style="background:#1a4a7a;">
+    <p class="text-[10px] font-bold text-center mb-3">VOCÊ GANHOU! 🎉</p>
+    <p id="winner-announcement" class="text-[9px] bg-white text-blue-900 p-4 mb-4 font-bold uppercase text-center"></p>
+    <button onclick="openChat()" class="w-full bg-black text-[7px] uppercase">ABRIR CHAT DO PRÊMIO</button>
+</div>
+
+<!-- ═══ MODAL PARTICIPAR ═══ -->
+<div id="modal-participate" class="overlay hidden">
+    <div class="pixel-card max-w-xs w-full anim-in">
+        <h3 class="text-[8px] mb-5 text-pink-400 uppercase">Registrar no Evento</h3>
+        <input type="text" id="part-nick" placeholder="SEU NICKNAME" class="mb-4">
+        <button onclick="confirmParticipation()" class="w-full bg-green-700 uppercase mb-2">CONFIRMAR</button>
+        <button onclick="document.getElementById('modal-participate').classList.add('hidden')"
+                class="w-full bg-transparent text-[6px] opacity-40">CANCELAR</button>
+    </div>
+</div>
+
+<!-- ═══ ESTRUTURA PRINCIPAL ═══ -->
+<div class="main-container">
+
+    <!-- HEADER (visível após login) -->
+    <header id="app-header" class="hidden bg-black/95 px-5 py-3 border-b-4 border-purple-950 flex justify-between items-center z-50 shrink-0">
+        <div class="flex items-center gap-4">
+            <div class="w-12 h-12 bg-purple-900/60 border-2 border-white/20 overflow-hidden flex items-center justify-center">
+                <img id="header-avatar"
+                     src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/94.png"
+                     class="w-full h-full object-contain" style="image-rendering:pixelated;" alt="avatar"
+                     onerror="this.src='https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/94.png'">
+            </div>
+            <div>
+                <h1 class="text-[11px] italic tracking-tight" id="header-display-name">GhostDex</h1>
+                <p class="text-[6px] text-pink-400 uppercase font-bold mt-0.5" id="header-team-info">Elite Ghost</p>
+            </div>
+        </div>
+        <div class="flex gap-2 items-center">
+            <button id="btn-chat-toggle" onclick="toggleChatWindow()" class="hidden bg-blue-700 text-[6px] px-3 py-2">Chat</button>
+            <button onclick="doLogout()" class="bg-red-900 text-[6px] px-3 py-2">Sair</button>
+        </div>
+    </header>
+
+    <!-- CONTEÚDO -->
+    <div class="flex-1 scrollable p-5 relative" id="main-scroll">
+
+        <!-- TELA DE LOGIN -->
+        <div id="view-login" class="h-full flex flex-col items-center justify-center">
+            <div class="max-w-xs w-full space-y-5 anim-in">
+                <div class="text-center mb-8">
+                    <img src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-v/black-white/animated/94.gif"
+                         class="mx-auto w-20 mb-5" style="image-rendering:pixelated;" alt="Gengar">
+                    <h2 class="text-lg tracking-widest">GHOSTDEX</h2>
+                    <p id="login-label" class="text-[7px] text-purple-400 mt-2 uppercase italic tracking-wider">Autenticação Necessária</p>
+                </div>
+                <input type="text"     id="login-user" placeholder="TREINADOR" autocomplete="off">
+                <input type="password" id="login-pass" placeholder="SENHA"
+                       onkeydown="if(event.key==='Enter') handleLogin()">
+                <button onclick="handleLogin()" class="w-full tracking-widest">Entrar na Dimensão</button>
+                <p id="login-err" class="text-red-500 text-[6px] text-center hidden tracking-wide">
+                    ERRO: CREDENCIAIS INVÁLIDAS
+                </p>
+            </div>
+        </div>
+
+        <!-- VIEWS PÓS-LOGIN -->
+        <div id="view-main" class="hidden space-y-10 pb-12">
+
+            <!-- ── PAINEL ADMIN ── -->
+            <div id="panel-admin" class="hidden space-y-8 anim-in">
+                <div class="grid lg:grid-cols-3 gap-6">
+                    <!-- Criar Usuário -->
+                    <div class="pixel-card">
+                        <h3 class="text-[8px] text-pink-400 mb-5 uppercase">Criar Treinador</h3>
+                        <div class="space-y-2">
+                            <input type="text" id="adm-reg-name" placeholder="NOME">
+                            <input type="text" id="adm-reg-pass" placeholder="SENHA">
+                            <select id="adm-reg-role">
+                                <option value="player">TREINADOR</option>
+                                <option value="giveaway">MESTRE DE SORTEIO</option>
+                            </select>
+                            <button onclick="admCreatePlayer()" class="w-full bg-blue-800 mt-2">REGISTRAR</button>
+                        </div>
+                    </div>
+                    <!-- Ranks -->
+                    <div class="pixel-card">
+                        <h3 class="text-[8px] text-yellow-400 mb-5 uppercase">Ranking Elite</h3>
+                        <div class="space-y-2">
+                            <input type="text"   id="adm-rank-name"   placeholder="NOME DO RANK">
+                            <input type="number" id="adm-rank-points" placeholder="BP MÍNIMO">
+                            <input type="text"   id="adm-rank-img"    placeholder="URL DA MEDALHA">
+                            <button onclick="admCreateRank()" class="w-full bg-yellow-700 mt-2">SALVAR RANK</button>
+                        </div>
+                    </div>
+                    <!-- Config -->
+                    <div class="pixel-card">
+                        <h3 class="text-[8px] text-green-400 mb-5 uppercase">Configurações</h3>
+                        <div class="space-y-3">
+                            <button onclick="downloadHTML()" class="w-full bg-indigo-900 mt-1">BAIXAR HTML</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Equipes -->
+                <div class="pixel-card max-w-sm">
+                    <h3 class="text-[8px] text-purple-400 mb-4 uppercase">Gestão de Clãs</h3>
+                    <div class="flex gap-2">
+                        <input type="text" id="adm-team-name" placeholder="NOME DO CLÃ" class="flex-1">
+                        <button onclick="admCreateTeam()" class="bg-purple-800 px-4 shrink-0">CRIAR</button>
+                    </div>
+                </div>
+
+                <!-- Tabela Treinadores -->
+                <div class="pixel-card">
+                    <h3 class="text-[8px] mb-5 uppercase italic">Treinadores e Duelos</h3>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-[6px] text-left">
+                            <thead class="bg-white/5 border-b border-white/10">
+                                <tr>
+                                    <th class="p-3 uppercase">Nome</th>
+                                    <th class="p-3 uppercase">Rank</th>
+                                    <th class="p-3 uppercase">Duelo</th>
+                                    <th class="p-3 uppercase text-center">Pontos BP</th>
+                                    <th class="p-3 uppercase text-right">Ação</th>
+                                </tr>
+                            </thead>
+                            <tbody id="adm-player-list" class="divide-y divide-white/5"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ── PAINEL MESTRE SORTEIO ── -->
+            <div id="panel-giveaway" class="hidden space-y-8 anim-in">
+                <div class="grid md:grid-cols-2 gap-8">
+                    <div class="pixel-card">
+                        <h3 class="text-[8px] text-blue-400 mb-5 uppercase">Novo Sorteio</h3>
+                        <div class="space-y-3">
+                            <input type="text" id="giv-item" placeholder="NOME DO PRÊMIO">
+                            <input type="text" id="giv-img"  placeholder="URL DA IMAGEM">
+                            <input type="text" id="giv-time" placeholder="HORÁRIO (ex: 21:00)">
+                            <button onclick="createGiveaway()" class="w-full bg-blue-700">PUBLICAR SORTEIO</button>
+                        </div>
+                    </div>
+                    <div class="pixel-card flex flex-col">
+                        <h3 class="text-[8px] text-yellow-400 mb-5 uppercase">Inscritos</h3>
+                        <div id="giv-participants" class="scrollable bg-black/60 p-3 flex-1 min-h-[10rem] text-[6px] space-y-1 border border-white/10 italic opacity-70">
+                            Aguardando inscrições...
+                        </div>
+                        <button id="btn-draw" onclick="drawWinner()" class="w-full mt-4 bg-green-800 hidden">
+                            SORTEAR VENCEDOR
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ── PAINEL JOGADOR ── -->
+            <div id="panel-player" class="hidden anim-in">
+                <div class="grid lg:grid-cols-12 gap-8">
+
+                    <!-- Coluna esquerda — perfil -->
+                    <div class="lg:col-span-4 space-y-5">
+                        <div class="pixel-card text-center">
+                            <div class="bg-black/70 border-2 border-purple-900 p-4 mb-4">
+                                <img id="p-avatar"
+                                     src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/94.png"
+                                     class="w-40 h-40 object-contain mx-auto" style="image-rendering:pixelated;" alt="avatar"
+                                     onerror="this.src='https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/94.png'">
+                            </div>
+                            <p id="p-name"         class="text-[11px] font-bold uppercase mb-1"></p>
+                            <p id="p-team-display" class="text-[6px] text-pink-400 font-bold uppercase italic mb-4">Sem Equipe</p>
+
+                            <div class="grid grid-cols-2 gap-2 mb-4 text-[6px]">
+                                <div class="bg-black/60 p-3 border border-white/10">
+                                    BP: <span id="p-points" class="text-green-400 font-bold">0</span>
+                                </div>
+                                <div class="bg-black/60 p-3 border border-white/10">
+                                    RANK: <span id="p-rank-name" class="text-yellow-400 font-bold">—</span>
+                                </div>
+                            </div>
+
+                            <div class="bg-red-900/30 border-2 border-red-900 p-4 text-left mb-5">
+                                <p class="text-[5px] text-red-300 mb-1 uppercase">Próximo Duelo:</p>
+                                <p id="p-opponent-display" class="text-[9px] text-white italic font-black uppercase">A Definir</p>
+                            </div>
+
+                            <div class="border-t border-white/10 pt-5 text-left space-y-3">
+                                <p class="text-[6px] opacity-50 uppercase">Editar Perfil</p>
+                                <input type="text" id="edit-name" placeholder="NOVO NICK">
+                                <input type="text" id="edit-img"  placeholder="URL DA FOTO">
+                                <button onclick="updateProfile()" class="w-full">SALVAR</button>
+
+                                <p class="text-[6px] opacity-50 uppercase mt-3">Tema</p>
+                                <div class="grid grid-cols-3 gap-1">
+                                    <button onclick="changeTheme('classic')" class="bg-purple-900 text-[5px] py-2">ROXO</button>
+                                    <button onclick="changeTheme('yellow')"  class="bg-yellow-700 text-[5px] py-2">AMARELO</button>
+                                    <button onclick="changeTheme('black')"   class="bg-gray-800  text-[5px] py-2">PRETO</button>
+                                </div>
+
+                                <p class="text-[6px] opacity-50 uppercase mt-3">Entrar em Clã</p>
+                                <div class="flex gap-2">
+                                    <select id="p-team-select" class="flex-1 text-[6px]"></select>
+                                    <button onclick="joinTeam()" class="bg-pink-800 px-3 shrink-0">OK</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Coluna direita — Pokédex -->
+                    <div class="lg:col-span-8 space-y-6">
+                        <div class="pixel-card">
+                            <h3 class="text-[8px] text-green-400 mb-4 uppercase">Scanner GhostDex</h3>
+                            <div class="grid md:grid-cols-2 gap-3">
+                                <input type="text" id="pk-name" placeholder="NOME DO POKÉMON">
+                                <input type="text" id="pk-type" placeholder="TIPO">
+                                <input type="text" id="pk-loc"  placeholder="LOCALIZAÇÃO">
+                                <input type="text" id="pk-img"  placeholder="URL DA IMAGEM">
+                            </div>
+                            <button onclick="regPokemon()" class="w-full mt-4 bg-purple-800">REGISTRAR NA POKÉDEX</button>
+                        </div>
+
+                        <div class="pixel-card min-h-[300px]">
+                            <h3 class="text-[8px] mb-5 uppercase border-b border-white/10 pb-3">Pokédex Pessoal</h3>
+                            <div id="pk-list" class="grid grid-cols-3 sm:grid-cols-5 gap-3"></div>
+                            <p id="pk-empty" class="hidden text-center py-16 text-[7px] opacity-20 italic">
+                                Nenhum Pokémon registrado...
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div><!-- /main-scroll -->
+
+    <!-- ═══ JANELA DE CHAT ═══ -->
+    <div id="chat-window" class="hidden fixed bottom-8 right-8 w-72 h-96 bg-[#050015] border-4 border-blue-700 z-[1000] flex flex-col shadow-2xl">
+        <div class="bg-blue-700 px-3 py-2 flex justify-between items-center shrink-0">
+            <p class="text-[7px] font-bold uppercase tracking-wider">Chat do Sorteio</p>
+            <button onclick="toggleChatWindow()" class="bg-black/30 px-2 py-0.5 text-[8px] font-bold border-b-0">✕</button>
+        </div>
+        <div id="chat-messages" class="flex-1 p-3 scrollable space-y-2 text-[7px] overflow-y-auto"></div>
+        <div class="p-2 border-t border-blue-900 flex gap-1 shrink-0">
+            <input type="text" id="chat-input" placeholder="Mensagem..."
+                   class="flex-1 text-[7px]!" onkeydown="if(event.key==='Enter') sendChatMessage()">
+            <button onclick="sendChatMessage()" class="bg-blue-700 px-3 border-b-2 border-blue-900 text-[8px] font-bold shrink-0">▶</button>
+        </div>
+    </div>
+
+    <span class="admin-trigger" onclick="toggleAdminMode()">TERMINAL PROFESSOR</span>
+</div><!-- /main-container -->
+
+<!-- ═══════════════════════════════════════════
+     FIREBASE + LÓGICA DA APLICAÇÃO
+═══════════════════════════════════════════ -->
+<script type="module">
+import { initializeApp }           from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+import { getFirestore, collection, doc, setDoc, getDoc,
+         onSnapshot, addDoc, updateDoc, deleteDoc,
+         arrayUnion, serverTimestamp }
+    from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+import { getAuth, signInAnonymously, onAuthStateChanged }
+    from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+
+// ──────────────────── CONFIG ────────────────────
+const firebaseConfig = {
+    apiKey:            "AIzaSyB5IF8CPyjZvuIPuWqy_iDID62BH_2tFS0",
+    authDomain:        "banco-de-dados-cobble.firebaseapp.com",
+    projectId:         "banco-de-dados-cobble",
+    storageBucket:     "banco-de-dados-cobble.firebasestorage.app",
+    messagingSenderId: "960655736551",
+    appId:             "1:960655736551:web:1ae3c5685ad80719dfac42"
+};
+const APP_ID = "ghostdex-v2";
+
+// ──────────────────── FIREBASE INIT ────────────────────
+const fbApp = initializeApp(firebaseConfig);
+const db    = getFirestore(fbApp);
+const auth  = getAuth(fbApp);
+
+// ──────────────────── PATHS HELPERS ────────────────────
+const colPath  = (...segs) => collection(db, 'artifacts', APP_ID, 'public', 'data', ...segs);
+const docPath  = (...segs) => doc        (db, 'artifacts', APP_ID, 'public', 'data', ...segs);
+
+// ──────────────────── ESTADO ────────────────────
+let players     = [];
+let teams       = [];
+let ranks       = [];
+let curGiveaway = null;
+let curUser     = null;
+let loginMode   = 'player';  // 'player' | 'admin'
+let chatUnsub   = null;
+let listenersBooted = false;
+
+// ──────────────────── SOM ────────────────────
+const sfx = new Audio('https://www.myinstants.com/media/sounds/gengar.mp3');
+sfx.volume = 0.4;
+const playSfx = () => { sfx.currentTime = 0; sfx.play().catch(() => {}); };
+
+const speak = (txt) => {
+    if (!window.speechSynthesis) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(txt);
+    u.lang   = 'pt-BR';
+    u.pitch  = 0.55;
+    u.rate   = 0.95;
+    window.speechSynthesis.speak(u);
+};
+
+// Click SFX global
+document.addEventListener('click', (e) => {
+    if (e.target.closest('button')) playSfx();
+});
+
+// ──────────────────── LOADING ────────────────────
+const hideLoader = () => {
+    const el = document.getElementById('loading');
+    if (!el || el.classList.contains('fade-out')) return;
+    el.classList.add('fade-out');
+    setTimeout(() => el.classList.add('hidden'), 650);
+};
+
+const showLoadError = () => {
+    document.getElementById('loading-error').classList.remove('hidden');
+    setTimeout(hideLoader, 4000);
+};
+
+// ──────────────────── AUTH ────────────────────
+const boot = async () => {
+    try {
+        await signInAnonymously(auth);
+    } catch (e) {
+        console.error('Auth error:', e);
+        showLoadError();
+    }
+};
+
+onAuthStateChanged(auth, (user) => {
+    if (user && !listenersBooted) {
+        listenersBooted = true;
+        startListeners();
+        setTimeout(hideLoader, 1200);
+    }
+    if (!user) hideLoader();
+});
+
+boot();
+
+// ──────────────────── LISTENERS TEMPO REAL ────────────────────
+function startListeners() {
+    onSnapshot(colPath('players'), snap => {
+        players = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        renderAdminTable();
+        refreshPlayerUI();
+    }, err => console.error('players:', err));
+
+    onSnapshot(colPath('teams'), snap => {
+        teams = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        renderTeamOptions();
+    });
+
+    onSnapshot(colPath('ranks'), snap => {
+        ranks = snap.docs
+            .map(d => ({ id: d.id, ...d.data() }))
+            .sort((a, b) => (a.minPoints || 0) - (b.minPoints || 0));
+        refreshPlayerUI();
+    });
+
+    onSnapshot(docPath('giveaway', 'current'), snap => {
+        curGiveaway = snap.exists() ? snap.data() : null;
+        handleGiveawayState();
+    });
+}
+
+// ──────────────────── LOGIN / LOGOUT ────────────────────
+window.toggleAdminMode = () => {
+    loginMode = loginMode === 'player' ? 'admin' : 'player';
+    document.getElementById('login-label').innerText =
+        loginMode === 'admin' ? '⚡ CONSOLE DO PROFESSOR' : 'Autenticação Necessária';
+};
+
+window.handleLogin = () => {
+    const u = document.getElementById('login-user').value.trim();
+    const p = document.getElementById('login-pass').value.trim();
+    const err = document.getElementById('login-err');
+    err.classList.add('hidden');
+
+    if (loginMode === 'admin') {
+        // CORREÇÃO: Credenciais fixas adm/adm para o Professor
+        if (u === 'adm' && p === 'adm') {
+            curUser = { name: 'Professor Ghost', role: 'admin' };
+            showApp('admin');
+        } else {
+            err.classList.remove('hidden');
+        }
+        return;
+    }
+
+    // Login de jogador/giveaway
+    const found = players.find(x =>
+        x.name.toLowerCase() === u.toLowerCase() && x.password === p
+    );
+    if (found) {
+        curUser = found;
+        if (found.theme) changeTheme(found.theme);
+        showApp(found.role);
+    } else {
+        err.classList.remove('hidden');
+    }
+};
+
+window.doLogout = () => {
+    curUser        = null;
+    loginMode      = 'player';
+    listenersBooted = true; 
+    document.getElementById('view-login').classList.remove('hidden');
+    document.getElementById('view-main').classList.add('hidden');
+    document.getElementById('app-header').classList.add('hidden');
+    document.getElementById('panel-admin').classList.add('hidden');
+    document.getElementById('panel-giveaway').classList.add('hidden');
+    document.getElementById('panel-player').classList.add('hidden');
+    document.getElementById('login-user').value = '';
+    document.getElementById('login-pass').value = '';
+    document.getElementById('login-label').innerText = 'Autenticação Necessária';
+};
+
+function showApp(role) {
+    document.getElementById('view-login').classList.add('hidden');
+    document.getElementById('view-main').classList.remove('hidden');
+    document.getElementById('app-header').classList.remove('hidden');
+
+    if (role === 'admin')    document.getElementById('panel-admin').classList.remove('hidden');
+    if (role === 'giveaway') document.getElementById('panel-giveaway').classList.remove('hidden');
+    if (role === 'player')   document.getElementById('panel-player').classList.remove('hidden');
+
+    refreshPlayerUI();
+    handleGiveawayState();
+}
+
+// ──────────────────── GIVEAWAY ────────────────────
+window.createGiveaway = async () => {
+    const item = document.getElementById('giv-item').value.trim();
+    const img  = document.getElementById('giv-img').value.trim();
+    const time = document.getElementById('giv-time').value.trim();
+    if (!item || !img) { alert('Preencha o nome e a imagem!'); return; }
+
+    await setDoc(docPath('giveaway', 'current'), {
+        item, img, time,
+        status: 'active',
+        participants: [],
+        winner: null
+    });
+    document.getElementById('giv-item').value = '';
+    document.getElementById('giv-img').value  = '';
+    document.getElementById('giv-time').value = '';
+    alert('Sorteio publicado para todos!');
+};
+
+function handleGiveawayState() {
+    const alertBox = document.getElementById('giveaway-alert');
+
+    // Sem sorteio ativo
+    if (!curGiveaway || curGiveaway.status !== 'active') {
+        alertBox.classList.add('hidden');
+        if (!curGiveaway || !curGiveaway.winner) {
+            document.getElementById('winner-modal').classList.add('hidden');
+        }
+    }
+
+    // Atualiza painel do giveaway master
+    if (curUser?.role === 'giveaway' && curGiveaway) {
+        const list  = document.getElementById('giv-participants');
+        const btnDraw = document.getElementById('btn-draw');
+        if (list) {
+            const parts = curGiveaway.participants || [];
+            list.innerHTML = parts.length
+                ? parts.map(p => `<div class="py-0.5">&gt; ${p.nick}</div>`).join('')
+                : 'Aguardando inscrições...';
+            if (btnDraw) {
+                parts.length > 0
+                    ? btnDraw.classList.remove('hidden')
+                    : btnDraw.classList.add('hidden');
+            }
+        }
+    }
+
+    // Exibe alerta para jogadores
+    if (curUser?.role === 'player' && curGiveaway?.status === 'active') {
+        const alreadyJoined = curGiveaway.participants?.some(p => p.trainerId === curUser.id);
+        const dismissed     = sessionStorage.getItem('giv_dismissed_' + curGiveaway.item);
+        if (!alreadyJoined && !dismissed) {
+            document.getElementById('alert-item-img').src        = curGiveaway.img;
+            document.getElementById('alert-item-name').innerText = curGiveaway.item.toUpperCase();
+            document.getElementById('alert-item-time').innerText = curGiveaway.time ? 'Às ' + curGiveaway.time : '';
+            alertBox.classList.remove('hidden');
+        }
+    }
+
+    // Anunciar vencedor
+    if (curGiveaway?.winner && curUser) {
+        const isWinner = curUser.name?.toLowerCase() === curGiveaway.winner.nick?.toLowerCase();
+        const isMaster = curUser.role === 'giveaway';
+        if (isWinner || isMaster) {
+            document.getElementById('winner-announcement').innerText =
+                `VENCEDOR: ${curGiveaway.winner.nick.toUpperCase()}`;
+            document.getElementById('winner-modal').classList.remove('hidden');
+            document.getElementById('btn-chat-toggle').classList.remove('hidden');
+            initChatListener();
+        }
+    }
+}
+
+window.showParticipateModal = () =>
+    document.getElementById('modal-participate').classList.remove('hidden');
+
+window.dismissAlert = () => {
+    if (curGiveaway) sessionStorage.setItem('giv_dismissed_' + curGiveaway.item, '1');
+    document.getElementById('giveaway-alert').classList.add('hidden');
+};
+
+window.confirmParticipation = async () => {
+    const nick = document.getElementById('part-nick').value.trim();
+    if (!nick) { alert('Digite seu nickname!'); return; }
+    try {
+        await updateDoc(docPath('giveaway', 'current'), {
+            participants: arrayUnion({ trainerId: curUser.id || curUser.name, nick })
+        });
+        document.getElementById('modal-participate').classList.add('hidden');
+        document.getElementById('giveaway-alert').classList.add('hidden');
+        document.getElementById('part-nick').value = '';
+        alert('Inscrito com sucesso!');
+    } catch (e) { console.error(e); alert('Erro ao inscrever, tente novamente.'); }
+};
+
+window.drawWinner = async () => {
+    const parts = curGiveaway?.participants || [];
+    if (!parts.length) { alert('Nenhum inscrito!'); return; }
+    playSfx();
+    const winner = parts[Math.floor(Math.random() * parts.length)];
+    await updateDoc(docPath('giveaway', 'current'), { status: 'finished', winner });
+    speak(`Temos um vencedor! Parabéns ${winner.nick}!`);
+};
+
+// ──────────────────── CHAT ────────────────────
+window.toggleChatWindow = () =>
+    document.getElementById('chat-window').classList.toggle('hidden');
+
+window.openChat = () => {
+    document.getElementById('winner-modal').classList.add('hidden');
+    document.getElementById('chat-window').classList.remove('hidden');
+};
+
+function initChatListener() {
+    if (chatUnsub) return;
+    chatUnsub = onSnapshot(colPath('chats'), snap => {
+        const msgs = snap.docs
+            .map(d => d.data())
+            .sort((a, b) => (a.time?.seconds || 0) - (b.time?.seconds || 0));
+        const box = document.getElementById('chat-messages');
+        if (!box) return;
+        box.innerHTML = msgs.map(m => {
+            const mine = m.sender === curUser?.name;
+            return `<div class="chat-bubble ${mine ? 'chat-mine' : 'chat-other'}">
+                <p class="text-[4px] opacity-50 mb-0.5 uppercase">${m.sender}</p>
+                <p>${m.text}</p>
+            </div>`;
+        }).join('');
+        box.scrollTop = box.scrollHeight;
+    });
+}
+
+window.sendChatMessage = async () => {
+    const input = document.getElementById('chat-input');
+    const txt   = input.value.trim();
+    if (!txt || !curUser) return;
+    try {
+        await addDoc(colPath('chats'), {
+            sender: curUser.name,
+            text: txt,
+            time: serverTimestamp()
+        });
+        input.value = '';
+    } catch (e) { console.error(e); }
+};
+
+// ──────────────────── ADMIN ────────────────────
+window.admCreatePlayer = async () => {
+    const n    = document.getElementById('adm-reg-name').value.trim();
+    const p    = document.getElementById('adm-reg-pass').value.trim();
+    const role = document.getElementById('adm-reg-role').value;
+    if (!n || !p) { alert('Preencha nome e senha!'); return; }
+
+    const exists = players.find(x => x.name.toLowerCase() === n.toLowerCase());
+    if (exists)  { alert('Já existe um treinador com esse nome!'); return; }
+
+    await addDoc(colPath('players'), {
+        name: n, password: p, role,
+        points: 0, avatar: '', team: 'SEM CLÃ',
+        pokedex: [], opponent: '', theme: 'classic'
+    });
+    document.getElementById('adm-reg-name').value = '';
+    document.getElementById('adm-reg-pass').value = '';
+};
+
+window.admCreateRank = async () => {
+    const n = document.getElementById('adm-rank-name').value.trim();
+    const p = parseInt(document.getElementById('adm-rank-points').value, 10);
+    const i = document.getElementById('adm-rank-img').value.trim();
+    if (!n || isNaN(p)) { alert('Preencha nome e BP mínimo!'); return; }
+    await addDoc(colPath('ranks'), { name: n, minPoints: p, imageUrl: i });
+    document.getElementById('adm-rank-name').value   = '';
+    document.getElementById('adm-rank-points').value = '';
+    document.getElementById('adm-rank-img').value    = '';
+};
+
+window.admCreateTeam = async () => {
+    const n = document.getElementById('adm-team-name').value.trim();
+    if (!n) return;
+    await addDoc(colPath('teams'), { name: n });
+    document.getElementById('adm-team-name').value = '';
+};
+
+// Nota: Removida a lógica de mudar senha admin do front-end por segurança e para manter adm/adm conforme solicitado
+window.admChangePassword = async () => {
+    alert('Esta função foi desabilitada. O acesso é adm/adm.');
+};
+
+window.admSetOpponent = async (pid, opp) => {
+    await updateDoc(docPath('players', pid), { opponent: opp });
+};
+
+window.admUpdatePoints = async (pid, current, delta) => {
+    const newPts = Math.max(0, (current || 0) + delta);
+    await updateDoc(docPath('players', pid), { points: newPts });
+};
+
+window.admDel = async (id) => {
+    if (!confirm('Eliminar perfil permanentemente?')) return;
+    await deleteDoc(docPath('players', id));
+};
+
+window.downloadHTML = () => {
+    const html = document.documentElement.outerHTML;
+    const blob = new Blob([html], { type: 'text/html' });
+    const a    = Object.assign(document.createElement('a'), {
+        href: URL.createObjectURL(blob),
+        download: 'ghostdex.html'
+    });
+    a.click();
+    URL.revokeObjectURL(a.href);
+};
+
+function resolveRank(points) {
+    return [...ranks].reverse().find(r => (points || 0) >= (r.minPoints || 0))
+        || { name: 'Iniciante', imageUrl: '' };
+}
+
+function renderAdminTable() {
+    const tbody = document.getElementById('adm-player-list');
+    if (!tbody) return;
+    tbody.innerHTML = players.map(p => {
+        const rank = resolveRank(p.points);
+        const opts = players
+            .filter(o => o.id !== p.id)
+            .map(o => `<option value="${o.name}" ${p.opponent === o.name ? 'selected' : ''}>VS ${o.name.toUpperCase()}</option>`)
+            .join('');
+        return `
+        <tr>
+            <td class="p-3 uppercase italic text-[6px]">${p.name}${p.role === 'giveaway' ? ' <span class="text-blue-400">[HOST]</span>' : ''}</td>
+            <td class="p-3 text-[5px] text-yellow-400 font-bold uppercase">${rank.name}</td>
+            <td class="p-3">
+                <select onchange="admSetOpponent('${p.id}', this.value)"
+                        class="text-[5px] !py-0 !px-1 h-7">
+                    <option value="">OPONENTE...</option>
+                    ${opts}
+                </select>
+            </td>
+            <td class="p-3 text-center">
+                <div class="flex items-center justify-center gap-2">
+                    <button onclick="admUpdatePoints('${p.id}', ${p.points}, -10)"
+                            class="px-2 py-1 text-[6px] bg-red-900">-10</button>
+                    <span class="text-[8px] font-bold w-8 text-center">${p.points || 0}</span>
+                    <button onclick="admUpdatePoints('${p.id}', ${p.points}, 10)"
+                            class="px-2 py-1 text-[6px] bg-green-900">+10</button>
+                </div>
+            </td>
+            <td class="p-3 text-right">
+                <button onclick="admDel('${p.id}')" class="bg-red-900 px-2 py-1 text-[5px]">✕</button>
+            </td>
+        </tr>`;
+    }).join('');
+}
+
+// ──────────────────── JOGADOR ────────────────────
+window.changeTheme = (t) => {
+    document.body.className = `theme-${t}`;
+    if (curUser?.id) {
+        updateDoc(docPath('players', curUser.id), { theme: t }).catch(() => {});
+    }
+};
+
+window.updateProfile = async () => {
+    if (!curUser?.id) return;
+    const n = document.getElementById('edit-name').value.trim();
+    const i = document.getElementById('edit-img').value.trim();
+    if (!n && !i) { alert('Preencha ao menos um campo.'); return; }
+    await updateDoc(docPath('players', curUser.id), {
+        ...(n ? { name: n }   : {}),
+        ...(i ? { avatar: i } : {})
+    });
+    document.getElementById('edit-name').value = '';
+    document.getElementById('edit-img').value  = '';
+    alert('Perfil atualizado!');
+};
+
+window.joinTeam = async () => {
+    if (!curUser?.id) return;
+    const t = document.getElementById('p-team-select').value;
+    await updateDoc(docPath('players', curUser.id), { team: t });
+};
+
+window.regPokemon = async () => {
+    if (!curUser?.id) return;
+    const n = document.getElementById('pk-name').value.trim();
+    const t = document.getElementById('pk-type').value.trim();
+    const l = document.getElementById('pk-loc').value.trim();
+    const i = document.getElementById('pk-img').value.trim();
+    if (!n || !i) { alert('Nome e imagem são obrigatórios!'); return; }
+    await updateDoc(docPath('players', curUser.id), {
+        pokedex: arrayUnion({ name: n, type: t, location: l, img: i, id: Date.now() })
+    });
+    ['pk-name','pk-type','pk-loc','pk-img'].forEach(id => { document.getElementById(id).value = ''; });
+};
+
+window.clickPoke = (pokeId) => {
+    const pk = (curUser?.pokedex || []).find(x => x.id == pokeId);
+    if (pk) speak(`${pk.name}. Tipo ${pk.type || 'desconhecido'}. Local: ${pk.location || 'desconhecido'}.`);
+};
+
+function renderTeamOptions() {
+    const sel = document.getElementById('p-team-select');
+    if (!sel) return;
+    sel.innerHTML = `<option value="SEM CLÃ">— Escolher Clã —</option>`
+        + teams.map(t => `<option value="${t.name}">${t.name.toUpperCase()}</option>`).join('');
+}
+
+function refreshPlayerUI() {
+    if (!curUser || curUser.role === 'admin') return;
+
+    const fresh = players.find(x => x.id === curUser.id);
+    if (fresh) curUser = fresh;
+
+    const d = curUser;
+    const rank = resolveRank(d.points);
+    const avatarFallback = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/94.png';
+    const avatarSrc = d.avatar || rank.imageUrl || avatarFallback;
+
+    const hName   = document.getElementById('header-display-name');
+    const hTeam   = document.getElementById('header-team-info');
+    const hAvatar = document.getElementById('header-avatar');
+    if (hName)   hName.innerText   = (d.name || '').toUpperCase();
+    if (hTeam)   hTeam.innerText   = `EQUIPE ${(d.team || 'SEM CLÃ').toUpperCase()}`;
+    if (hAvatar) hAvatar.src       = avatarSrc;
+
+    if (d.role !== 'player') return;
+
+    const set = (id, val) => { const el = document.getElementById(id); if (el) el.innerText = val; };
+    set('p-name',              (d.name || '').toUpperCase());
+    set('p-points',            d.points || 0);
+    set('p-rank-name',         (rank.name || '—').toUpperCase());
+    set('p-team-display',      (d.team || 'SEM EQUIPE').toUpperCase());
+    set('p-opponent-display', d.opponent ? d.opponent.toUpperCase() : 'A DEFINIR');
+
+    const pAvatar = document.getElementById('p-avatar');
+    if (pAvatar) pAvatar.src = avatarSrc;
+
+    const list  = document.getElementById('pk-list');
+    const empty = document.getElementById('pk-empty');
+    const pkDex = d.pokedex || [];
+    if (!list) return;
+
+    if (pkDex.length === 0) {
+        list.innerHTML = '';
+        empty?.classList.remove('hidden');
+    } else {
+        empty?.classList.add('hidden');
+        list.innerHTML = pkDex.map(pk => `
+            <div onclick="clickPoke(${pk.id})" class="pixel-card poke-card text-center" title="${pk.name}">
+                <img src="${pk.img}" alt="${pk.name}"
+                     class="w-full h-16 object-contain mb-1"
+                     style="image-rendering:pixelated;"
+                     onerror="this.src='https://via.placeholder.com/64?text=?'">
+                <p class="text-[4px] font-bold truncate uppercase">${pk.name}</p>
+                ${pk.type ? `<p class="text-[3px] opacity-50 truncate">${pk.type}</p>` : ''}
+            </div>`).join('');
+    }
+}
+
+// Exposição global para botões HTML
+window.admCreatePlayer = admCreatePlayer;
+window.admCreateRank = admCreateRank;
+window.admCreateTeam = admCreateTeam;
+window.admChangePassword = admChangePassword;
+window.admSetOpponent = admSetOpponent;
+window.admUpdatePoints = admUpdatePoints;
+window.admDel = admDel;
+window.downloadHTML = downloadHTML;
+window.handleLogin = handleLogin;
+window.updateProfile = updateProfile;
+window.joinTeam = joinTeam;
+window.regPokemon = regPokemon;
+window.clickPoke = clickPoke;
+window.createGiveaway = createGiveaway;
+window.showParticipateModal = showParticipateModal;
+window.dismissAlert = dismissAlert;
+window.confirmParticipation = confirmParticipation;
+window.drawWinner = drawWinner;
+window.toggleChatWindow = toggleChatWindow;
+window.openChat = openChat;
+window.sendChatMessage = sendChatMessage;
+window.changeTheme = changeTheme;
+window.doLogout = doLogout;
+
+</script>
+</body>
+</html>
